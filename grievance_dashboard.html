@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	<title>Grievance Root Cause &amp; Repeat Prevention Dashboard</title>
+	<style>
+		:root {
+			--bg: #0f172a;
+			--panel: #1e293b;
+			--panel-2: #162032;
+			--text: #f8fafc;
+			--muted: #94a3b8;
+			--border: #334155;
+			--accent: #38bdf8;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			font-family: Segoe UI, Arial, sans-serif;
+			background: var(--bg);
+			color: var(--text);
+			padding: 20px;
+		}
+		h1 { margin: 0 0 6px; font-size: 22px; }
+		.sub { color: var(--muted); font-size: 13px; margin-bottom: 18px; }
+		.toolbar {
+			display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+			background: var(--panel); border: 1px solid var(--border);
+			padding: 12px; border-radius: 10px; margin-bottom: 16px;
+		}
+		select, input, button {
+			background: var(--panel-2); color: var(--text);
+			border: 1px solid var(--border); border-radius: 6px;
+			padding: 7px 10px; font-size: 13px;
+		}
+		button { background: #0284c7; border-color: #0284c7; cursor: pointer; font-weight: 600; }
+		button:hover { background: #0369a1; }
+		.kpis {
+			display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+			gap: 12px; margin-bottom: 16px;
+		}
+		.card {
+			background: var(--panel); border: 1px solid var(--border);
+			border-radius: 10px; padding: 14px;
+		}
+		.kpi-label { color: var(--muted); font-size: 12px; }
+		.kpi-val { font-size: 24px; font-weight: 700; margin-top: 4px; }
+		.grid-2 {
+			display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+			gap: 14px; margin-bottom: 16px;
+		}
+		.bar-row { margin: 10px 0; }
+		.bar-head { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; }
+		.bar-track { background: var(--panel-2); height: 10px; border-radius: 999px; overflow: hidden; }
+		.bar-fill { height: 100%; background: var(--accent); }
+		table { width: 100%; border-collapse: collapse; font-size: 13px; }
+		th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--border); }
+		th { color: var(--muted); font-size: 12px; }
+		.badge { padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+		.b-repeat { background: rgba(239,68,68,.2); color: #fca5a5; }
+		.b-ok { background: rgba(34,197,94,.2); color: #86efac; }
+		.b-supp { background: rgba(245,158,11,.2); color: #fcd34d; }
+		.form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+	</style>
+</head>
+<body>
+	<h1>Grievance Root Cause &amp; Repeat Prevention Dashboard</h1>
+	<div class="sub">Local fake-data intelligence view (24h systemic cooldown + double-volume override + repeat reduction)</div>
+
+	<div class="toolbar">
+		<label>Domain:
+			<select id="domainSelect">
+				<option value="ecommerce">E-Commerce / Retail</option>
+				<option value="banking">Banking / FinTech</option>
+				<option value="telecom">Telecom / Broadband</option>
+			</select>
+		</label>
+		<label>Root Cause:
+			<select id="causeFilter"><option value="ALL">All Causes</option></select>
+		</label>
+		<input id="searchBox" type="text" placeholder="Search ID, user, entity, text..." />
+		<button id="resetBtn" type="button">Reset Sample Data</button>
+	</div>
+
+	<div class="kpis" id="kpis"></div>
+
+	<div class="grid-2">
+		<div class="card">
+			<h3 style="margin:0 0 8px;">Root Cause Breakdown</h3>
+			<div id="causeBars"></div>
+		</div>
+		<div class="card">
+			<h3 style="margin:0 0 8px;">Repeat Reduction After Fix</h3>
+			<div id="effectivenessBox"></div>
+		</div>
+	</div>
+
+	<div class="card" style="margin-bottom:16px;">
+		<h3 style="margin:0 0 10px;">Add Fake Grievance</h3>
+		<form id="addForm" class="form-row">
+			<input id="gId" placeholder="ID (e.g. GRV-99)" required />
+			<input id="uId" placeholder="User (e.g. U-12)" required />
+			<input id="eId" placeholder="Entity (e.g. ORD-10)" required />
+			<input id="gTime" value="2026-12-05T10:00:00" required />
+			<input id="gText" placeholder="Complaint text..." required />
+			<button type="submit">Process Grievance</button>
+		</form>
+	</div>
+
+	<div class="card">
+		<h3 style="margin:0 0 10px;">Processed Grievances</h3>
+		<div style="overflow-x:auto;">
+			<table>
+				<thead>
+					<tr>
+						<th>ID</th><th>Time</th><th>User</th><th>Entity</th>
+						<th>Complaint</th><th>Root Cause</th><th>Repeat</th><th>Action</th>
+					</tr>
+				</thead>
+				<tbody id="tableBody"></tbody>
+			</table>
+		</div>
+	</div>
+
+	<script>
+		const DATASETS = {
+			ecommerce: {
+				keywords: {
+					billing_and_refund: ["refund", "charged twice", "double charge", "bill", "credited"],
+					delivery_and_fulfillment: ["damaged", "missing", "package", "late", "wrong item"],
+					app_and_tech_issue: ["crash", "crashes", "timeout", "login", "bug", "error"],
+					support_delay: ["no reply", "waiting", "support"]
+				},
+				records: [
+					{ id: "GRV-01", user: "U-1", entity: "ORD-10", text: "Refund not credited after order cancellation", at: "2026-12-01T09:00:00" },
+					{ id: "GRV-02", user: "U-2", entity: "ORD-10", text: "Package arrived damaged and item is missing", at: "2026-12-01T10:15:00" },
+					{ id: "GRV-03", user: "U-1", entity: "ORD-10", text: "Still waiting on refund for cancelled order", at: "2026-12-01T14:00:00" },
+					{ id: "GRV-04", user: "U-3", entity: "BR-04", text: "Charged twice on my monthly bill statement", at: "2026-12-02T08:30:00" },
+					{ id: "GRV-05", user: "U-4", entity: "APP-1", text: "App crashes whenever I open order history", at: "2026-12-02T11:20:00" },
+					{ id: "GRV-06", user: "U-3", entity: "BR-04", text: "Double charge still showing on bill with no reply", at: "2026-12-03T09:10:00" },
+					{ id: "GRV-07", user: "U-5", entity: "APP-1", text: "App crashes on checkout screen every time", at: "2026-12-03T16:45:00" },
+					{ id: "GRV-08", user: "U-6", entity: "APP-1", text: "Checkout crashes repeatedly on mobile app", at: "2026-12-04T12:00:00" },
+					{ id: "GRV-09", user: "U-7", entity: "APP-2", text: "App crashes when opening payment settings", at: "2026-12-04T15:00:00" },
+					{ id: "GRV-10", user: "U-8", entity: "APP-2", text: "App crashes on profile screen", at: "2026-12-04T18:00:00" },
+					{ id: "GRV-11", user: "U-9", entity: "APP-2", text: "App crashes again during login", at: "2026-12-04T20:00:00" },
+					{ id: "GRV-12", user: "U-10", entity: "APP-3", text: "Minor timeout when loading settings", at: "2026-12-06T10:00:00" }
+				],
+				fixAt: "2026-12-05T09:00:00",
+				fixCause: "app_and_tech_issue"
+			},
+			banking: {
+				keywords: {
+					failed_transfer: ["transfer", "upi", "failed", "pending", "declined"],
+					double_debit: ["debit", "charged twice", "double", "statement"],
+					card_or_auth: ["card", "blocked", "otp", "login", "app"]
+				},
+				records: [
+					{ id: "BNK-01", user: "C-1", entity: "UPI-GW1", text: "UPI transfer failed but amount debited", at: "2026-12-01T10:00:00" },
+					{ id: "BNK-02", user: "C-1", entity: "UPI-GW1", text: "Transfer still pending after 24 hours", at: "2026-12-01T15:00:00" },
+					{ id: "BNK-03", user: "C-2", entity: "CARD-88", text: "Charged twice on card statement", at: "2026-12-02T09:00:00" },
+					{ id: "BNK-04", user: "C-3", entity: "UPI-GW1", text: "UPI transfer failed at checkout", at: "2026-12-02T12:00:00" },
+					{ id: "BNK-05", user: "C-4", entity: "APP-MB", text: "App login error when requesting OTP", at: "2026-12-04T08:00:00" }
+				],
+				fixAt: "2026-12-03T10:00:00",
+				fixCause: "failed_transfer"
+			},
+			telecom: {
+				keywords: {
+					network_outage: ["outage", "no signal", "down", "fiber", "slow"],
+					billing_dispute: ["bill", "overcharged", "plan", "charged"]
+				},
+				records: [
+					{ id: "TEL-01", user: "S-1", entity: "FIBER-09", text: "Fiber line down with no signal since morning", at: "2026-12-01T08:00:00" },
+					{ id: "TEL-02", user: "S-2", entity: "FIBER-09", text: "Internet slow and fiber outage continues", at: "2026-12-01T11:00:00" },
+					{ id: "TEL-03", user: "S-3", entity: "FIBER-09", text: "No signal on home broadband connection", at: "2026-12-01T13:00:00" },
+					{ id: "TEL-04", user: "S-4", entity: "PLAN-5G", text: "Overcharged on monthly plan bill", at: "2026-12-03T09:00:00" }
+				],
+				fixAt: "2026-12-02T09:00:00",
+				fixCause: "network_outage"
+			}
+		};
+
+		let currentDomain = "ecommerce";
+		let items = [];
+
+		function classify(text, kwMap) {
+			const lower = text.toLowerCase();
+			let bestCause = "other", bestScore = 0;
+			for (const [cause, terms] of Object.entries(kwMap)) {
+				const score = terms.reduce((acc, t) => acc + (lower.includes(t) ? (t.includes(" ") ? 2 : 1) : 0), 0);
+				if (score > bestScore) { bestScore = score; bestCause = cause; }
+			}
+			return bestCause;
+		}
+
+		function evaluate(list, domainKey) {
+			const ds = DATASETS[domainKey];
+			const sorted = [...list].sort((a, b) => new Date(a.at) - new Date(b.at));
+			const sysState = {};
+			const processed = [];
+
+			for (const row of sorted) {
+				const cause = classify(row.text, ds.keywords);
+				const sameUser = processed.filter(p => p.user === row.user && p.cause === cause).length + 1;
+				const sameEntity = processed.filter(p => p.entity === row.entity).length + 1;
+				const sameCause = processed.filter(p => p.cause === cause).length + 1;
+
+				const reasons = [];
+				const actions = [];
+				let suppressed = false;
+
+				if (sameUser >= 2) { reasons.push(`User ${sameUser}x`); actions.push("PRIORITY_ESCALATION"); }
+				if (sameEntity >= 2) { reasons.push(`Entity ${sameEntity}x`); actions.push(`AUDIT_${row.entity}`); }
+				if (sameCause >= 3) {
+					reasons.push(`Cause ${sameCause}x`);
+					const st = sysState[cause];
+					const tNow = new Date(row.at).getTime();
+					if (!st) {
+						sysState[cause] = { at: tNow, vol: sameCause };
+						actions.push(`TRIGGER_PREVENTIVE_FIX_${cause.toUpperCase()}`);
+					} else {
+						const within24h = (tNow - st.at) < 24 * 3600 * 1000;
+						if (within24h && sameCause < st.vol * 2) {
+							suppressed = true;
+						} else {
+							sysState[cause] = { at: tNow, vol: sameCause };
+							actions.push(within24h ? `TRIGGER_PREVENTIVE_FIX_${cause.toUpperCase()}_VOLUME_DOUBLED` : `TRIGGER_PREVENTIVE_FIX_${cause.toUpperCase()}`);
+						}
+					}
+				}
+
+				processed.push({
+					...row,
+					cause,
+					isRepeat: reasons.length > 0,
+					suppressed,
+					action: actions.length ? [...new Set(actions)].join(" | ") : "STANDARD_RESOLUTION"
+				});
+			}
+			return processed;
+		}
+
+		function render() {
+			const ds = DATASETS[currentDomain];
+			const evaluated = evaluate(items, currentDomain);
+			const causeFilter = document.getElementById("causeFilter").value;
+			const q = document.getElementById("searchBox").value.trim().toLowerCase();
+
+			const total = evaluated.length;
+			const repeats = evaluated.filter(x => x.isRepeat).length;
+			const suppressed = evaluated.filter(x => x.suppressed).length;
+			const rate = total ? Math.round((repeats / total) * 100) : 0;
+
+			document.getElementById("kpis").innerHTML = `
+				<div class="card"><div class="kpi-label">Total Grievances</div><div class="kpi-val">${total}</div></div>
+				<div class="card"><div class="kpi-label">Repeat Flagged</div><div class="kpi-val">${repeats}</div></div>
+				<div class="card"><div class="kpi-label">Repeat Rate</div><div class="kpi-val">${rate}%</div></div>
+				<div class="card"><div class="kpi-label">24h Alerts Suppressed</div><div class="kpi-val">${suppressed}</div></div>
+			`;
+
+			const counts = {};
+			evaluated.forEach(x => counts[x.cause] = (counts[x.cause] || 0) + 1);
+			document.getElementById("causeBars").innerHTML = Object.entries(counts).map(([c, n]) => {
+				const pct = total ? Math.round((n / total) * 100) : 0;
+				return `<div class="bar-row"><div class="bar-head"><span>${c}</span><span>${n} (${pct}%)</span></div><div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div></div>`;
+			}).join("") || "<div class='sub'>No items</div>";
+
+			const fixTime = new Date(ds.fixAt).getTime();
+			const targetCause = ds.fixCause;
+			const before = evaluated.filter(x => x.cause === targetCause && new Date(x.at).getTime() <= fixTime);
+			const after = evaluated.filter(x => x.cause === targetCause && new Date(x.at).getTime() > fixTime);
+			const bRate = before.length ? before.filter(x => x.isRepeat).length / before.length : 0;
+			const aRate = after.length ? after.filter(x => x.isRepeat).length / after.length : 0;
+			const redPct = bRate > 0 ? Math.round(((bRate - aRate) / bRate) * 1000) / 10 : 0;
+
+			document.getElementById("effectivenessBox").innerHTML = `
+				<div><strong>Cause:</strong> ${targetCause}</div>
+				<div><strong>Fix Applied:</strong> ${ds.fixAt}</div>
+				<div><strong>Before Fix:</strong> ${before.length} items (${Math.round(bRate * 100)}% repeat)</div>
+				<div><strong>After Fix:</strong> ${after.length} items (${Math.round(aRate * 100)}% repeat)</div>
+				<div style="margin-top:8px;"><strong>Repeat Reduction:</strong> ${redPct}%</div>
+			`;
+
+			const filtered = evaluated.filter(x => {
+				if (causeFilter !== "ALL" && x.cause !== causeFilter) return false;
+				if (!q) return true;
+				return [x.id, x.user, x.entity, x.text, x.cause, x.action].some(v => v.toLowerCase().includes(q));
+			});
+
+			document.getElementById("tableBody").innerHTML = filtered.map(x => `
+				<tr>
+					<td>${x.id}</td>
+					<td>${x.at.replace("T", " ")}</td>
+					<td>${x.user}</td>
+					<td>${x.entity}</td>
+					<td>${x.text}</td>
+					<td>${x.cause}</td>
+					<td>${x.suppressed ? '<span class="badge b-supp">SUPPRESSED</span>' : x.isRepeat ? '<span class="badge b-repeat">REPEAT</span>' : '<span class="badge b-ok">NEW</span>'}</td>
+					<td>${x.action}</td>
+				</tr>
+			`).join("");
+		}
+
+		function loadDomain(key) {
+			currentDomain = key;
+			items = [...DATASETS[key].records];
+			const sel = document.getElementById("causeFilter");
+			const causes = [...new Set(evaluate(items, key).map(x => x.cause))];
+			sel.innerHTML = `<option value="ALL">All Causes</option>` + causes.map(c => `<option value="${c}">${c}</option>`).join("");
+			render();
+		}
+
+		document.getElementById("domainSelect").addEventListener("change", e => loadDomain(e.target.value));
+		document.getElementById("causeFilter").addEventListener("change", render);
+		document.getElementById("searchBox").addEventListener("input", render);
+		document.getElementById("resetBtn").addEventListener("click", () => loadDomain(currentDomain));
+		document.getElementById("addForm").addEventListener("submit", e => {
+			e.preventDefault();
+			items.push({
+				id: document.getElementById("gId").value.trim(),
+				user: document.getElementById("uId").value.trim(),
+				entity: document.getElementById("eId").value.trim(),
+				at: document.getElementById("gTime").value.trim(),
+				text: document.getElementById("gText").value.trim()
+			});
+			e.target.reset();
+			document.getElementById("gTime").value = "2026-12-05T10:00:00";
+			loadDomain(currentDomain);
+		});
+
+		loadDomain("ecommerce");
+	</script>
+</body>
+</html>
